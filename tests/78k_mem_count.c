@@ -25,6 +25,10 @@ int main(int argc, char** argv) {
         } else {
             return 1;
         }
+#ifdef _MSC_VER
+        /* The Debug CRT otherwise opens a modal dialog before raising SIGABRT. */
+        _set_abort_behavior(0, _WRITE_ABORT_MSG);
+#endif
         if (signal(SIGABRT, expected_abort) == SIG_ERR) {
             return 1;
         }
