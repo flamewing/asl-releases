@@ -129,14 +129,13 @@ jobs:
             os: windows-2022
             shell: pwsh
             package: asl-windows-i686
+            msvc_architecture: Win32
           - architecture: win64
-            os: windows-latest
-            shell: msys2
-            msystem: UCRT64
+            # VS 2026 dropped Windows 7 targeting; keep both builds on v143.
+            os: windows-2022
+            shell: pwsh
             package: asl-windows-x86_64
-            p7zip: "/c/Program Files/7-Zip/7z.exe"
-            exe_ext: ".exe"
-            as: asw
+            msvc_architecture: x64
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -151,15 +150,6 @@ jobs:
         if: ${{ startsWith(matrix.architecture, 'macos') }}
         run: |
           brew install cmake ninja
-      - name: Install dependencies (Windows)
-        if: ${{ matrix.architecture == 'win64' }}
-        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
-        with:
-          msystem: ${{ matrix.msystem }}
-          install: >-
-            base-devel git
-          pacboy: >-
-            toolchain:p binutils:p cmake:p ninja:p ntldd:p
       - name: Install Pandoc
         uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
         with:
@@ -172,38 +162,32 @@ jobs:
         if: runner.os == 'macOS'
         run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
       - name: Configure
-        if: ${{ matrix.architecture != 'win32' }}
-        env:
-          MSYS2_PATH_TYPE: inherit
+        if: runner.os != 'Windows'
         run: |
           cmake -S . -B build -G Ninja -DASL_EMBED_MESSAGES=ON "-DCMAKE_C_FLAGS=${{ matrix.cflags }}"
-      - name: Configure (MSVC Win32)
-        if: ${{ matrix.architecture == 'win32' }}
+      - name: Configure (MSVC Windows 7)
+        if: runner.os == 'Windows'
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 -DASL_EMBED_MESSAGES=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake -S . -B build -G "Visual Studio 17 2022" -T v143 -A ${{ matrix.msvc_architecture }} -C cmake/WindowsSnapshot.cmake -DASL_EMBED_MESSAGES=ON
       - name: Build
-        env:
-          MSYS2_PATH_TYPE: inherit
         run: |
           cmake --build build --config Release -j
       - name: Test
         run: |
           ctest --test-dir build --parallel --output-on-failure --no-tests=error --timeout 120 -C Release
       - name: Create package
-        if: ${{ matrix.architecture != 'win32' }}
+        if: runner.os != 'Windows'
         run: |
           set -eo pipefail
           cp COPYING build/
           cd build
           executables=({alink,dasl,p2bin,p2hex,pbind,plist}${{ matrix.exe_ext }} ${{ matrix.as }}${{ matrix.exe_ext }})
-          runtime_dlls=()
-          if [[ '${{ matrix.architecture }}' == win64 ]]; then
-            # Keep newer Bash syntax out of the script parsed by macOS Bash 3.2.
-            source ../.github/scripts/collect_windows_runtime.sh
-          fi
-          "${{ matrix.p7zip }}" -tzip a ../${{ matrix.package }}-${{ needs.activity-check.outputs.build_id }}.zip -mx9 -mmt COPYING asl.html asl.odt "${executables[@]}" "${runtime_dlls[@]}"
-      - name: Create package (MSVC Win32)
-        if: ${{ matrix.architecture == 'win32' }}
+          "${{ matrix.p7zip }}" -tzip a ../${{ matrix.package }}-${{ needs.activity-check.outputs.build_id }}.zip -mx9 -mmt COPYING asl.html asl.odt "${executables[@]}"
+      - name: Check Windows runtime dependencies
+        if: runner.os == 'Windows'
+        run: .github/scripts/check_windows_runtime.ps1 -BuildDirectory build
+      - name: Create package (MSVC Windows)
+        if: runner.os == 'Windows'
         run: |
           # Preserve the Windows assembler name used by existing snapshots.
           Copy-Item build/Release/asl.exe build/Release/asw.exe
