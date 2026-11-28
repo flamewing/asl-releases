@@ -1824,6 +1824,13 @@ define_executable(test_78k_mem_count tests/78k_mem_count.c code78k_common.c)
 add_test(NAME 78k_mem_count COMMAND test_78k_mem_count)
 foreach(invalid_count zero four min max)
     add_test(NAME 78k_mem_count_${invalid_count} COMMAND test_78k_mem_count ${invalid_count})
+    if(EMSCRIPTEN)
+        # abort() throws a JavaScript exception instead of raising C SIGABRT.
+        # Require its diagnostic so an ordinary failure exit cannot pass.
+        set_tests_properties(78k_mem_count_${invalid_count} PROPERTIES
+            PASS_REGULAR_EXPRESSION "Aborted\\(native code called abort\\(\\)\\)"
+        )
+    endif()
 endforeach()
 
 define_executable(test_strcomp_span
