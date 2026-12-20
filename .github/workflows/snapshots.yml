@@ -151,7 +151,7 @@ jobs:
         run: |
           brew install cmake ninja
       - name: Install Pandoc
-        uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+        uses: r-lib/actions/setup-pandoc@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
         with:
           pandoc-version: "3.1.11"
       - name: Checkout code
@@ -231,7 +231,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build and test in FreeBSD
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1
         with:
           usesh: true
           sync: rsync
@@ -288,7 +288,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build
       - name: Install Pandoc
-        uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+        uses: r-lib/actions/setup-pandoc@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
         with:
           pandoc-version: "3.1.11"
       - name: Checkout code
